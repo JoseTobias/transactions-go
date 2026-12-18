@@ -1,21 +1,46 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/JoseTobias/transactions-go/internal/config"
+	"github.com/JoseTobias/transactions-go/internal/database"
 )
 
 func main() {
-	cfg, err := config.Load()
-	if err != nil {
-		slog.Error("Failed to load configuration", "error", err)
+	if err := run(); err != nil {
+		slog.Error("Application failed to start", "error", err)
 		os.Exit(1)
 	}
+}
 
-	slog.Info("Configuration loaded successfully",
-		"port", cfg.AppPort,
-		"db_host", cfg.DB.Host,
+func run() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
 	)
+	defer cancel()
+
+	db, err := database.Connect(ctx, cfg.DB)
+	if err != nil {
+		return err
+	}
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return err
+	}
+	defer sqlDB.Close()
+
+	slog.Info("Database connection established")
+
+	return nil
 }
