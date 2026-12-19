@@ -42,5 +42,11 @@ func run() error {
 
 	slog.Info("Database connection established")
 
+	if err := database.Migrate(db); err != nil {
+		return err
+	}
+
+	slog.Info("Database migrations completed")
+
 	return nil
 }
