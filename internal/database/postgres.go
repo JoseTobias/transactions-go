@@ -30,6 +30,7 @@ func Connect(
 
 	db, err := gorm.Open(postgres.Open(dsn.String()), &gorm.Config{
 		DisableAutomaticPing: true,
+		TranslateError:       true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize database: %w", err)
