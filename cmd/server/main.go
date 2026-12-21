@@ -2,12 +2,18 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"time"
 
 	"github.com/JoseTobias/transactions-go/internal/config"
 	"github.com/JoseTobias/transactions-go/internal/database"
+	accountHandler "github.com/JoseTobias/transactions-go/internal/handlers/account"
+	accountRepository "github.com/JoseTobias/transactions-go/internal/repositories/account"
+	"github.com/JoseTobias/transactions-go/internal/routes"
+	accountService "github.com/JoseTobias/transactions-go/internal/services/account"
 )
 
 func main() {
@@ -48,5 +54,24 @@ func run() error {
 
 	slog.Info("Database migrations completed")
 
-	return nil
+	accountRepo := accountRepository.New(db)
+
+	accountSvc := accountService.New(accountRepo)
+
+	accountHdl := accountHandler.New(accountSvc)
+
+	router := routes.New(accountHdl)
+
+	server := &http.Server{
+		Addr:              fmt.Sprintf(":%d", cfg.AppPort),
+		Handler:           router,
+		ReadTimeout:       10 * time.Second,
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	slog.Info("HTTP server starting", "address", server.Addr)
+
+	return server.ListenAndServe()
 }
