@@ -14,7 +14,7 @@ type AccountRepository struct {
 	db *gorm.DB
 }
 
-func NewAccountRepository(db *gorm.DB) *AccountRepository {
+func New(db *gorm.DB) *AccountRepository {
 	return &AccountRepository{
 		db: db,
 	}
