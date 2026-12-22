@@ -3,20 +3,27 @@ package routes
 import (
 	"net/http"
 
-	"github.com/JoseTobias/transactions-go/internal/handlers/account"
-	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	accountHandler "github.com/JoseTobias/transactions-go/internal/handlers/account"
+	transactionHandler "github.com/JoseTobias/transactions-go/internal/handlers/transaction"
 )
 
-func New(accountHandler *account.Handler) http.Handler {
+func New(
+	account *accountHandler.Handler,
+	transaction *transactionHandler.Handler,
+) http.Handler {
 	router := chi.NewRouter()
 
 	router.Use(middleware.RequestID)
 	router.Use(middleware.Logger)
 	router.Use(middleware.Recoverer)
 
-	router.Post("/accounts", accountHandler.Create)
-	router.Get("/accounts/{id}", accountHandler.FindByID)
+	router.Post("/accounts", account.Create)
+	router.Get("/accounts/{id}", account.FindByID)
+
+	router.Post("/transactions", transaction.Create)
 
 	return router
 }
