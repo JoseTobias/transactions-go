@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")"
+# Docker Desktop 28 on macOS was observed returning empty port mappings
+# with automatic API negotiation. Allow callers to override this version.
+export DOCKER_API_VERSION="${DOCKER_API_VERSION:-1.47}"
+exec go test -race -count=1 -tags=integration ./internal/integration/... "$@"
