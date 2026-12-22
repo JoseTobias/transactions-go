@@ -1,0 +1,43 @@
+#!/usr/bin/env sh
+
+set -eu
+
+cd "$(dirname "$0")"
+
+if ! command -v docker >/dev/null 2>&1; then
+    echo "Error: Docker is required."
+    exit 1
+fi
+
+if ! docker compose version >/dev/null 2>&1; then
+    echo "Error: Docker Compose is required."
+    exit 1
+fi
+
+if ! docker info >/dev/null 2>&1; then
+    echo "Error: Docker daemon is not running."
+    exit 1
+fi
+
+echo "Building and starting services..."
+
+if ! docker compose up --build -d --wait --wait-timeout 120; then
+    echo "Error: Failed to start services."
+    docker compose ps
+    docker compose logs --tail=50
+    exit 1
+fi
+
+echo ""
+echo "Transactions API is running."
+echo ""
+
+docker compose ps
+
+echo ""
+echo "API address:"
+docker compose port api 8080
+
+echo ""
+echo "View logs: docker compose logs -f api"
+echo "Stop services: docker compose down"
