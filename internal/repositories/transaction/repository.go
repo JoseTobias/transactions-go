@@ -1,0 +1,53 @@
+package transaction
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/JoseTobias/transactions-go/internal/domain"
+	"github.com/JoseTobias/transactions-go/internal/models"
+	"gorm.io/gorm"
+)
+
+type Repository struct {
+	db *gorm.DB
+}
+
+func New(db *gorm.DB) *Repository {
+	return &Repository{
+		db: db,
+	}
+}
+
+func (r *Repository) Create(
+	ctx context.Context,
+	transaction domain.Transaction,
+) (*domain.Transaction, error) {
+	model := models.Transaction{
+		AccountID:       transaction.AccountID,
+		OperationTypeID: int16(transaction.OperationTypeID),
+		AmountCents:     int64(transaction.Amount),
+		EventDate:       transaction.EventDate,
+	}
+
+	if err := r.db.WithContext(ctx).Create(&model).Error; err != nil {
+		if errors.Is(err, gorm.ErrForeignKeyViolated) {
+			return nil, domain.ErrAccountNotFound
+		}
+
+		return nil, fmt.Errorf("create transaction: %w", err)
+	}
+
+	return toTransactionDomain(model), nil
+}
+
+func toTransactionDomain(model models.Transaction) *domain.Transaction {
+	return &domain.Transaction{
+		ID:              model.ID,
+		AccountID:       model.AccountID,
+		OperationTypeID: domain.OperationType(model.OperationTypeID),
+		Amount:          domain.Money(model.AmountCents),
+		EventDate:       model.EventDate,
+	}
+}
