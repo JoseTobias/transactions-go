@@ -8,6 +8,7 @@ import (
 	"github.com/JoseTobias/transactions-go/internal/domain"
 	"github.com/JoseTobias/transactions-go/internal/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type Repository struct {
@@ -31,12 +32,17 @@ func (r *Repository) Create(
 		EventDate:       transaction.EventDate,
 	}
 
-	if err := r.db.WithContext(ctx).Create(&model).Error; err != nil {
-		if errors.Is(err, gorm.ErrForeignKeyViolated) {
+	result := r.db.
+		WithContext(ctx).
+		Omit(clause.Associations).
+		Create(&model)
+
+	if result.Error != nil {
+		if errors.Is(result.Error, gorm.ErrForeignKeyViolated) {
 			return nil, domain.ErrAccountNotFound
 		}
 
-		return nil, fmt.Errorf("create transaction: %w", err)
+		return nil, fmt.Errorf("create transaction: %w", result.Error)
 	}
 
 	return toTransactionDomain(model), nil
