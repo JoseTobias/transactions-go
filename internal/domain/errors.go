@@ -3,10 +3,12 @@ package domain
 import "errors"
 
 var (
-	ErrAccountNotFound       = errors.New("account not found")
-	ErrAccountAlreadyExists  = errors.New("account already exists")
+	ErrInvalidAccountID      = errors.New("invalid account ID")
 	ErrInvalidDocumentNumber = errors.New("invalid document number")
-	ErrInvalidAccountID      = errors.New("invalid account id")
+	ErrAccountAlreadyExists  = errors.New("account already exists")
+	ErrAccountNotFound       = errors.New("account not found")
+	ErrInvalidAmount         = errors.New("invalid amount")
+	ErrInvalidOperationType  = errors.New("invalid operation type")
 )
 
 type ErrorResponse struct {
