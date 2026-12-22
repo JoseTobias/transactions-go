@@ -82,3 +82,24 @@ func HandleError(w http.ResponseWriter, err error) {
 		)
 	}
 }
+
+func HandleDecodeError(w http.ResponseWriter, err error) {
+	var maxBytesError *http.MaxBytesError
+
+	if errors.As(err, &maxBytesError) {
+		WriteError(
+			w,
+			http.StatusRequestEntityTooLarge,
+			"REQUEST_BODY_TOO_LARGE",
+			"Request body exceeds the allowed size",
+		)
+		return
+	}
+
+	WriteError(
+		w,
+		http.StatusBadRequest,
+		"INVALID_REQUEST_BODY",
+		"Invalid request body",
+	)
+}

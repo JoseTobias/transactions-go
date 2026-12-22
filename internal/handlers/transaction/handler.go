@@ -1,8 +1,6 @@
 package transaction
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 
 	"github.com/JoseTobias/transactions-go/internal/domain"
@@ -23,28 +21,9 @@ func (h *Handler) Create(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	var request domain.CreateTransactionRequest
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&request); err != nil {
-		handlers.WriteError(
-			w,
-			http.StatusBadRequest,
-			"INVALID_REQUEST_BODY",
-			"Invalid request body",
-		)
-		return
-	}
-
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		handlers.WriteError(
-			w,
-			http.StatusBadRequest,
-			"INVALID_REQUEST_BODY",
-			"Request body must contain a single JSON object",
-		)
+	request, err := handlers.DecodeJSON[domain.CreateTransactionRequest](w, r)
+	if err != nil {
+		handlers.HandleDecodeError(w, err)
 		return
 	}
 

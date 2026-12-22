@@ -1,7 +1,6 @@
 package account
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -24,18 +23,9 @@ func (h *Handler) Create(
 	w http.ResponseWriter,
 	r *http.Request,
 ) {
-	var request domain.CreateAccountRequest
-
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&request); err != nil {
-		handlers.WriteError(
-			w,
-			http.StatusBadRequest,
-			"INVALID_REQUEST_BODY",
-			"Invalid request body",
-		)
+	request, err := handlers.DecodeJSON[domain.CreateAccountRequest](w, r)
+	if err != nil {
+		handlers.HandleDecodeError(w, err)
 		return
 	}
 

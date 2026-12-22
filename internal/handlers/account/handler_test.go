@@ -120,6 +120,35 @@ func TestHandler_Create(t *testing.T) {
 			wantErrorCode:   "INTERNAL_SERVER_ERROR",
 			wantCreateCalls: 1,
 		},
+		{
+			name:            "multiple JSON objects",
+			input:           `{"document_number":"123"}{}`,
+			wantCode:        http.StatusBadRequest,
+			wantErrorCode:   "INVALID_REQUEST_BODY",
+			wantCreateCalls: 0,
+		},
+		{
+			name:            "trailing invalid content",
+			input:           `{"document_number":"123"}abc`,
+			wantCode:        http.StatusBadRequest,
+			wantErrorCode:   "INVALID_REQUEST_BODY",
+			wantCreateCalls: 0,
+		},
+		{
+			name:            "null request body",
+			input:           `null`,
+			wantCode:        http.StatusBadRequest,
+			wantErrorCode:   "INVALID_REQUEST_BODY",
+			wantCreateCalls: 0,
+		},
+		{
+			name: "request body exceeds size limit",
+			input: `{"document_number":"` +
+				strings.Repeat("1", 1<<20) + `"}`,
+			wantCode:        http.StatusRequestEntityTooLarge,
+			wantErrorCode:   "REQUEST_BODY_TOO_LARGE",
+			wantCreateCalls: 0,
+		},
 	}
 
 	for _, tt := range tests {
