@@ -8,9 +8,12 @@ import (
 )
 
 func Migrate(db *gorm.DB) error {
-	err := db.AutoMigrate(&models.Account{})
-	if err != nil {
-		return fmt.Errorf("Error with migrations: %w", err)
+	if err := db.AutoMigrate(
+		&models.Account{},
+		&models.Transaction{},
+	); err != nil {
+		return fmt.Errorf("migrate database: %w", err)
 	}
+
 	return nil
 }
