@@ -55,6 +55,21 @@ func HandleError(w http.ResponseWriter, err error) {
 			"ACCOUNT_NOT_FOUND",
 			"Account not found",
 		)
+	case errors.Is(err, domain.ErrInvalidAmount):
+		WriteError(
+			w,
+			http.StatusUnprocessableEntity,
+			"INVALID_AMOUNT",
+			"Amount must be positive and have at most two decimal places",
+		)
+
+	case errors.Is(err, domain.ErrInvalidOperationType):
+		WriteError(
+			w,
+			http.StatusUnprocessableEntity,
+			"INVALID_OPERATION_TYPE",
+			"Invalid operation type",
+		)
 
 	default:
 		slog.Error("Unexpected error", "error", err)

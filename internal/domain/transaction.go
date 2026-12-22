@@ -14,9 +14,9 @@ type Transaction struct {
 }
 
 type CreateTransactionRequest struct {
-	AccountID       int64         `json:"account_id"`
-	OperationTypeID OperationType `json:"operation_type_id"`
-	Amount          json.Number   `json:"amount"`
+	AccountID       int64           `json:"account_id"`
+	OperationTypeID OperationType   `json:"operation_type_id"`
+	Amount          json.RawMessage `json:"amount"`
 }
 
 type TransactionResponse struct {
