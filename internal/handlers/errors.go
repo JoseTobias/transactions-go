@@ -55,6 +55,7 @@ func HandleError(w http.ResponseWriter, err error) {
 			"ACCOUNT_NOT_FOUND",
 			"Account not found",
 		)
+
 	case errors.Is(err, domain.ErrInvalidAmount):
 		WriteError(
 			w,
