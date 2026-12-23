@@ -1,4 +1,4 @@
-package repositories
+package account
 
 import (
 	"context"
@@ -10,17 +10,17 @@ import (
 	"gorm.io/gorm"
 )
 
-type AccountRepository struct {
+type Repository struct {
 	db *gorm.DB
 }
 
-func New(db *gorm.DB) *AccountRepository {
-	return &AccountRepository{
+func New(db *gorm.DB) *Repository {
+	return &Repository{
 		db: db,
 	}
 }
 
-func (r *AccountRepository) Create(
+func (r *Repository) Create(
 	ctx context.Context,
 	account domain.Account,
 ) (*domain.Account, error) {
@@ -39,7 +39,7 @@ func (r *AccountRepository) Create(
 	return toAccountDomain(model), nil
 }
 
-func (r *AccountRepository) FindByID(
+func (r *Repository) FindByID(
 	ctx context.Context,
 	id int64,
 ) (*domain.Account, error) {
