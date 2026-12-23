@@ -9,62 +9,242 @@ import (
 )
 
 type mockRepository struct {
-	create func(context.Context, domain.Transaction) (*domain.Transaction, error)
+	createCalls int
+
+	createFn func(
+		context.Context,
+		domain.Transaction,
+	) (*domain.Transaction, error)
 }
 
-func (m mockRepository) Create(ctx context.Context, tx domain.Transaction) (*domain.Transaction, error) {
-	return m.create(ctx, tx)
+func (m *mockRepository) Create(
+	ctx context.Context,
+	transaction domain.Transaction,
+) (*domain.Transaction, error) {
+	m.createCalls++
+
+	return m.createFn(ctx, transaction)
 }
 
-func TestServiceCreate(t *testing.T) {
-	unavailable := errors.New("database unavailable")
-	for _, tc := range []struct {
-		name      string
-		account   int64
-		operation domain.OperationType
-		amount    string
-		repoErr   error
-		wantErr   error
-		called    bool
+func TestService_Create(t *testing.T) {
+	errDatabaseUnavailable := errors.New("database unavailable")
+
+	tests := []struct {
+		name            string
+		accountID       int64
+		operationType   domain.OperationType
+		amount          string
+		repositoryError error
+		wantError       error
+		wantAmount      domain.Money
+		wantCreateCalls int
 	}{
-		{"purchase", 1, 1, "123.45", nil, nil, true},
-		{"credit", 1, 4, "123.45", nil, nil, true},
-		{"invalid amount", 1, 1, "0", nil, domain.ErrInvalidAmount, false},
-		{"invalid account", 0, 1, "1", nil, domain.ErrInvalidAccountID, false},
-		{"invalid operation", 1, 9, "1", nil, domain.ErrInvalidOperationType, false},
-		{"repository failure", 1, 1, "1", unavailable, unavailable, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
+		{
+			name:            "normal purchase",
+			accountID:       1,
+			operationType:   domain.NormalPurchase,
+			amount:          "123.45",
+			wantAmount:      -12345,
+			wantCreateCalls: 1,
+		},
+		{
+			name:            "purchase with installments",
+			accountID:       1,
+			operationType:   domain.PurchaseWithInstallments,
+			amount:          "123.45",
+			wantAmount:      -12345,
+			wantCreateCalls: 1,
+		},
+		{
+			name:            "withdrawal",
+			accountID:       1,
+			operationType:   domain.Withdrawal,
+			amount:          "123.45",
+			wantAmount:      -12345,
+			wantCreateCalls: 1,
+		},
+		{
+			name:            "credit voucher",
+			accountID:       1,
+			operationType:   domain.CreditVoucher,
+			amount:          "123.45",
+			wantAmount:      12345,
+			wantCreateCalls: 1,
+		},
+		{
+			name:            "invalid amount",
+			accountID:       1,
+			operationType:   domain.NormalPurchase,
+			amount:          "0",
+			wantError:       domain.ErrInvalidAmount,
+			wantCreateCalls: 0,
+		},
+		{
+			name:            "invalid account ID",
+			accountID:       0,
+			operationType:   domain.NormalPurchase,
+			amount:          "1",
+			wantError:       domain.ErrInvalidAccountID,
+			wantCreateCalls: 0,
+		},
+		{
+			name:            "invalid operation type",
+			accountID:       1,
+			operationType:   9,
+			amount:          "1",
+			wantError:       domain.ErrInvalidOperationType,
+			wantCreateCalls: 0,
+		},
+		{
+			name:            "account not found",
+			accountID:       1,
+			operationType:   domain.NormalPurchase,
+			amount:          "1",
+			repositoryError: domain.ErrAccountNotFound,
+			wantError:       domain.ErrAccountNotFound,
+			wantAmount:      -100,
+			wantCreateCalls: 1,
+		},
+		{
+			name:            "unexpected repository error",
+			accountID:       1,
+			operationType:   domain.NormalPurchase,
+			amount:          "1",
+			repositoryError: errDatabaseUnavailable,
+			wantError:       errDatabaseUnavailable,
+			wantAmount:      -100,
+			wantCreateCalls: 1,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			ctx := t.Context()
-			called := false
-			repo := mockRepository{create: func(gotCtx context.Context, tx domain.Transaction) (*domain.Transaction, error) {
-				called = true
-				if gotCtx != ctx {
-					t.Error("context was not propagated")
-				}
-				if tx.AccountID != tc.account || tx.OperationTypeID != tc.operation || tx.EventDate.IsZero() {
-					t.Errorf("unexpected transaction: %+v", tx)
-				}
-				if tc.amount == "123.45" {
-					want := domain.Money(-12345)
-					if tc.operation == 4 {
-						want = 12345
+			var want domain.Transaction
+
+			repository := &mockRepository{
+				createFn: func(
+					gotCtx context.Context,
+					transaction domain.Transaction,
+				) (*domain.Transaction, error) {
+					if gotCtx != ctx {
+						t.Error("expected service context to be passed to repository")
 					}
-					if tx.Amount != want {
-						t.Errorf("amount: got %d want %d", tx.Amount, want)
+
+					if transaction.AccountID != tt.accountID {
+						t.Errorf(
+							"expected account ID %d, got %d",
+							tt.accountID,
+							transaction.AccountID,
+						)
 					}
-				}
-				if tc.repoErr != nil {
-					return nil, tc.repoErr
-				}
-				return &tx, nil
-			}}
-			got, err := New(repo).Create(ctx, tc.account, tc.operation, tc.amount)
-			if !errors.Is(err, tc.wantErr) || called != tc.called {
-				t.Fatalf("error %v, called %v", err, called)
+
+					if transaction.OperationTypeID != tt.operationType {
+						t.Errorf(
+							"expected operation type %d, got %d",
+							tt.operationType,
+							transaction.OperationTypeID,
+						)
+					}
+
+					if transaction.Amount != tt.wantAmount {
+						t.Errorf(
+							"expected amount %d, got %d",
+							tt.wantAmount,
+							transaction.Amount,
+						)
+					}
+
+					if transaction.EventDate.IsZero() {
+						t.Error("expected event date to be populated")
+					}
+
+					if tt.repositoryError != nil {
+						return nil, tt.repositoryError
+					}
+
+					transaction.ID = 42
+					want = transaction
+
+					return &transaction, nil
+				},
 			}
-			if (got == nil) != (tc.wantErr != nil) {
-				t.Errorf("unexpected result: %+v", got)
+
+			service := New(repository)
+
+			transaction, err := service.Create(
+				ctx,
+				tt.accountID,
+				tt.operationType,
+				tt.amount,
+			)
+
+			if repository.createCalls != tt.wantCreateCalls {
+				t.Errorf(
+					"expected %d Create calls, got %d",
+					tt.wantCreateCalls,
+					repository.createCalls,
+				)
+			}
+
+			if !errors.Is(err, tt.wantError) {
+				t.Fatalf(
+					"expected error %v, got %v",
+					tt.wantError,
+					err,
+				)
+			}
+
+			if tt.wantError != nil {
+				if transaction != nil {
+					t.Errorf("expected nil transaction, got %+v", transaction)
+				}
+
+				return
+			}
+
+			if transaction == nil {
+				t.Fatal("expected transaction, got nil")
+			}
+
+			if transaction.ID != want.ID {
+				t.Errorf(
+					"expected transaction ID %d, got %d",
+					want.ID,
+					transaction.ID,
+				)
+			}
+
+			if transaction.AccountID != want.AccountID {
+				t.Errorf(
+					"expected account ID %d, got %d",
+					want.AccountID,
+					transaction.AccountID,
+				)
+			}
+
+			if transaction.OperationTypeID != want.OperationTypeID {
+				t.Errorf(
+					"expected operation type %d, got %d",
+					want.OperationTypeID,
+					transaction.OperationTypeID,
+				)
+			}
+
+			if transaction.Amount != want.Amount {
+				t.Errorf(
+					"expected amount %d, got %d",
+					want.Amount,
+					transaction.Amount,
+				)
+			}
+
+			if !transaction.EventDate.Equal(want.EventDate) {
+				t.Errorf(
+					"expected event date %v, got %v",
+					want.EventDate,
+					transaction.EventDate,
+				)
 			}
 		})
 	}
